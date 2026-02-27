@@ -1,0 +1,1 @@
+window._CCSettings={platform:"web-mobile",groupList:["default"],collisionMatrix:[[true]],hasResourcesBundle:true,hasStartSceneBundle:false,remoteBundles:[],subpackages:[],launchScene:"db://assets/GameCommon/Scenes/InitializeGame.fire",orientation:"",jsList:["assets/LobbyCommon/JSlib/Polyfill.min.js","assets/LobbyCommon/JSlib/bluebird.min.js"]};

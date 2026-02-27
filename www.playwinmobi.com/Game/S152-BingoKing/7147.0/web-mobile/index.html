@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <title>BingoKing</title>
+
+  <meta name="viewport"
+    content="width=device-width,user-scalable=no,initial-scale=1, minimum-scale=1,maximum-scale=1" />
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="format-detection" content="telephone=no">
+
+  <meta name="renderer" content="webkit" />
+  <meta name="force-rendering" content="webkit" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+  <meta name="msapplication-tap-highlight" content="no">
+
+  <meta name="full-screen" content="yes" />
+  <meta name="x5-fullscreen" content="true" />
+  <meta name="360-fullscreen" content="true" />
+
+  <meta name="screen-orientation" content="landscape">
+  <meta name="x5-orientation" content="landscape">
+  <meta name="x5-page-mode" content="app">
+
+  <link rel="stylesheet" type="text/css" href="../../../../CocosLibrary/style-mobile1502.css" />
+
+  <!-- Required globals for BingoKing runtime -->
+  <script src="../../../../Plugin/LOGOSetting.js" charset="utf-8"></script>
+  <script src="../../../../Plugin/Device1824.js" charset="utf-8"></script>
+  <script src="../../../../JSUtility/1440.0/JSUtility.js" charset="utf-8"></script>
+  <script src="../../../../SSCommon/2175.0/SSCommon.js" charset="utf-8"></script>
+  <script src="../../../../SSNetwork/3832.0/SSNetwork.js" charset="utf-8"></script>
+  <script>
+    // Offline/local mode shim: keep BingoKing running when lobby socket/login flow is absent.
+    (function () {
+      function noop() { }
+
+      function reloadGame() {
+        try { window.location.reload(); } catch (e) { }
+      }
+
+      function makeSignal() {
+        return {
+          add: noop,
+          remove: noop,
+          dispatch: noop,
+          Insert: noop,
+          Remove: noop,
+          Notify: noop,
+          Length: 0
+        };
+      }
+
+      function ensureStringLookup(root, name, seedKeys) {
+        var current = root[name];
+        if (
+          !current ||
+          (
+            typeof current !== "object" &&
+            typeof current !== "function"
+          )
+        ) {
+          current = {};
+        }
+
+        if (Array.isArray(seedKeys)) {
+          for (var i = 0; i < seedKeys.length; i += 1) {
+            var key = seedKeys[i];
+            if (typeof key === "string" && !current[key]) current[key] = key;
+          }
+        }
+
+        if (typeof Proxy === "function" && current.__localLookupProxy !== true) {
+          current = new Proxy(current, {
+            get: function (target, prop) {
+              if (prop === "__localLookupProxy") return true;
+              if (typeof prop === "symbol") return target[prop];
+              if (!(prop in target)) target[prop] = String(prop);
+              return target[prop];
+            },
+            set: function (target, prop, value) {
+              target[prop] = value;
+              return true;
+            }
+          });
+        }
+
+        root[name] = current;
+        return root[name];
+      }
+
+      function ensureGameEnvironmentDefaults() {
+        try {
+          if (!window.SS || !SS.Common) return;
+          if (
+            !SS.Common.GameEnvironment ||
+            (
+              typeof SS.Common.GameEnvironment !== "object" &&
+              typeof SS.Common.GameEnvironment !== "function"
+            )
+          ) {
+            SS.Common.GameEnvironment = {};
+          }
+
+          var ge = SS.Common.GameEnvironment;
+
+          if (typeof ge.GetIsGameIsVertical !== "function") {
+            ge.GetIsGameIsVertical = function () {
+              return false;
+            };
+          }
+          if (typeof ge.GetCurGameIsVertical !== "function") {
+            ge.GetCurGameIsVertical = function () {
+              return ge.GetIsGameIsVertical();
+            };
+          }
+          if (typeof ge.ResetOrientationchange !== "function") {
+            ge.ResetOrientationchange = noop;
+          }
+
+          var gm = ensureStringLookup(ge, "GameMsg", ["M001", "M002", "M003"]);
+          ensureStringLookup(ge, "ErrorMsg", ["E001"]);
+          if (!gm.M001) gm.M001 = "M001";
+
+          if (!ge.ProjectSetting || typeof ge.ProjectSetting !== "object") {
+            ge.ProjectSetting = {};
+          }
+          var ps = ge.ProjectSetting;
+          if (typeof ps.IsUseCheatKey !== "boolean") ps.IsUseCheatKey = false;
+          if (typeof ps.IsUseScoreBox !== "boolean") ps.IsUseScoreBox = true;
+          if (!Array.isArray(ps.SupportLanguage)) ps.SupportLanguage = ["en"];
+          if (!ps.Language) ps.Language = "en";
+          if (!ps.NumberFormat) ps.NumberFormat = "en";
+          if (!ps.Modules || typeof ps.Modules !== "object") ps.Modules = {};
+          if (!ps.Modules.BingoKing || typeof ps.Modules.BingoKing !== "object") {
+            ps.Modules.BingoKing = {};
+          }
+          if (!ps.Modules["S152-BingoKing"] || typeof ps.Modules["S152-BingoKing"] !== "object") {
+            ps.Modules["S152-BingoKing"] = {};
+          }
+          if (!ps.Modules.Lobby || typeof ps.Modules.Lobby !== "object") {
+            ps.Modules.Lobby = {};
+          }
+          if (!ps.CDN_HOST) ps.CDN_HOST = "";
+          var gameServerHost = window.location.host + "/fish.chrismoney19.com9550";
+          var lobbyServerHost = window.location.host + "/lobby.chrismoney19.com8080";
+          if (!ps.Modules.BingoKing.ServerHOST) ps.Modules.BingoKing.ServerHOST = gameServerHost;
+          if (!ps.Modules["S152-BingoKing"].ServerHOST) {
+            ps.Modules["S152-BingoKing"].ServerHOST = gameServerHost;
+          }
+          if (!ps.Modules.Lobby.ServerHOST) ps.Modules.Lobby.ServerHOST = lobbyServerHost;
+
+          if (!ps.Modules.BingoKing.Path) {
+            ps.Modules.BingoKing.Path = "/www.playwinmobi.com/Game/S152-BingoKing/7147.0/web-mobile";
+          }
+          if (!ps.Modules.BingoKing.FileName) ps.Modules.BingoKing.FileName = "index.html";
+          if (!ps.Modules["S152-BingoKing"].Path) {
+            ps.Modules["S152-BingoKing"].Path = ps.Modules.BingoKing.Path;
+          }
+          if (!ps.Modules["S152-BingoKing"].FileName) {
+            ps.Modules["S152-BingoKing"].FileName = ps.Modules.BingoKing.FileName;
+          }
+          if (!ps.Modules.Lobby.Path) {
+            ps.Modules.Lobby.Path = "/www.playwinmobi.com/SSLobby/m4398.3/web-mobile";
+          }
+          if (!ps.Modules.Lobby.FileName) ps.Modules.Lobby.FileName = "index.html";
+
+          if (!ge.GameSetting || typeof ge.GameSetting !== "object") {
+            ge.GameSetting = {};
+          }
+          if (!ge.GameSetting.DisableGame || !Array.isArray(ge.GameSetting.DisableGame)) {
+            ge.GameSetting.DisableGame = [];
+          }
+          if (!ge.GameSetting.Type || typeof ge.GameSetting.Type !== "object") {
+            ge.GameSetting.Type = { ALL: ["BingoKing", "BIGICON_BingoKing", "S152-BingoKing"] };
+          } else if (!Array.isArray(ge.GameSetting.Type.ALL)) {
+            ge.GameSetting.Type.ALL = ["BingoKing", "BIGICON_BingoKing", "S152-BingoKing"];
+          }
+          if (!ge.GameSetting.Icon || typeof ge.GameSetting.Icon !== "object") {
+            ge.GameSetting.Icon = {};
+          }
+        } catch (e) { }
+      }
+
+      function forceLocalServerHost() {
+        try {
+          if (!window.SS || !SS.Common || !SS.Common.GameEnvironment) return;
+          var ge = SS.Common.GameEnvironment;
+          var ps = ge.ProjectSetting;
+          if (!ps || !ps.Modules || !ps.Modules.BingoKing) return;
+          var localHost = window.location.host + "/fish.chrismoney19.com9550";
+          if (ps.Modules.BingoKing.ServerHOST !== localHost) {
+            ps.Modules.BingoKing.ServerHOST = localHost;
+          }
+        } catch (e) { }
+      }
+
+      function patchLoginInfoDefaults() {
+        try {
+          if (!window.SS || !SS.Network || !SS.Network.LoginModel || !SS.Network.LoginModel.LoginInfo) {
+            return;
+          }
+          var info = SS.Network.LoginModel.LoginInfo;
+          if (info.kiosk_id == null) info.kiosk_id = 1;
+          if (info.machine_id == null) info.machine_id = 1128;
+          if (info.device_id == null) info.device_id = "LOCAL-DEVICE";
+          if (!info.pin_id) info.pin_id = "LOCAL-PIN";
+          if (!info.pin_ark_id) info.pin_ark_id = "local-pin-ark-id";
+          if (!info.pin_ark_token) info.pin_ark_token = "local-pin-ark-token";
+          if (!info.user_id) info.user_id = "userID";
+        } catch (e) { }
+      }
+
+      function ensureJSUtilityDefaults() {
+        try {
+          if (!window.JSUtility || !JSUtility.FullScreen) return;
+          var fs = JSUtility.FullScreen;
+          if (!fs.m_Document) fs.m_Document = document;
+          if (!fs.__localIsFullScreenSafePatched && typeof fs.IsFullScreen === "function") {
+            var oldIsFullScreen = fs.IsFullScreen;
+            fs.IsFullScreen = function () {
+              if (!fs.m_Document) fs.m_Document = document;
+              try {
+                return oldIsFullScreen.apply(this, arguments);
+              } catch (e) {
+                return false;
+              }
+            };
+            fs.__localIsFullScreenSafePatched = true;
+          }
+        } catch (e) { }
+      }
+
+      function makeDictionaryLike() {
+        try {
+          if (window.SS && SS.Common && typeof SS.Common.Dictionary === "function") {
+            return new SS.Common.Dictionary();
+          }
+        } catch (e) { }
+        var store = {};
+        return {
+          add: function (key, value) { store[key] = value; },
+          remove: function (key) { delete store[key]; },
+          containsKey: function (key) { return Object.prototype.hasOwnProperty.call(store, key); },
+          getValue: function (key) { return store[key]; },
+          setValue: function (key, value) { store[key] = value; },
+          clear: function () { store = {}; }
+        };
+      }
+
+      function forceHttpOnlyGameNetwork() {
+        try {
+          if (typeof window.__require !== "function") return;
+          var gameNetworkMod = window.__require("GameNetwork");
+          if (gameNetworkMod && gameNetworkMod.GameNetwork && gameNetworkMod.GameNetwork.prototype) {
+            var gnProto = gameNetworkMod.GameNetwork.prototype;
+            if (!gnProto.__localSocketBroadcastPatched) {
+              var oldCreateConnection = gnProto.CreateConnection;
+              if (typeof oldCreateConnection === "function") {
+                gnProto.CreateConnection = function () {
+                  if (!this.m_dicSocketBroadcast) {
+                    this.m_dicSocketBroadcast = makeDictionaryLike();
+                  }
+                  var ret = oldCreateConnection.apply(this, arguments);
+                  if (!this.m_dicSocketBroadcast) {
+                    this.m_dicSocketBroadcast = makeDictionaryLike();
+                  }
+                  return ret;
+                };
+              }
+
+              var oldOnMsg = gnProto.onMsg;
+              if (typeof oldOnMsg === "function") {
+                gnProto.onMsg = function () {
+                  if (!this.m_dicSocketBroadcast) {
+                    this.m_dicSocketBroadcast = makeDictionaryLike();
+                  }
+                  return oldOnMsg.apply(this, arguments);
+                };
+              }
+
+              gnProto.__localSocketBroadcastPatched = true;
+            }
+
+            if (!gnProto.__localCmdNameFallbackPatched) {
+              var oldSendCmd = gnProto.SendCmd;
+              if (typeof oldSendCmd === "function") {
+                gnProto.SendCmd = function (cmdName, data) {
+                  if (!this.__localCidCmdMap) this.__localCidCmdMap = {};
+                  this.__localCidCmdMap[String(this.m_cid)] = cmdName;
+                  return oldSendCmd.apply(this, arguments);
+                };
+              }
+
+              var oldSendCmdButNoRetry = gnProto.SendCmdButNoRetry;
+              if (typeof oldSendCmdButNoRetry === "function") {
+                gnProto.SendCmdButNoRetry = function (cmdName, data) {
+                  if (data && typeof data === "object" && data.cid == null) {
+                    data.cid = this.m_cid;
+                  }
+                  if (!this.__localCidCmdMap) this.__localCidCmdMap = {};
+                  this.__localCidCmdMap[String(this.m_cid)] = cmdName;
+                  return oldSendCmdButNoRetry.apply(this, arguments);
+                };
+              }
+
+              var oldOnPackageReturn = gnProto.OnPackageReturn;
+              if (typeof oldOnPackageReturn === "function") {
+                gnProto.OnPackageReturn = function (status, packet, cmdName) {
+                  var resolvedCmd = cmdName;
+                  try {
+                    var cid = null;
+                    if (packet && packet.data && packet.data.cid != null) {
+                      cid = String(packet.data.cid);
+                    }
+
+                    if ((resolvedCmd == null || resolvedCmd === "") && packet && typeof packet.cmd_name === "string") {
+                      resolvedCmd = packet.cmd_name;
+                    }
+
+                    if ((resolvedCmd == null || resolvedCmd === "") && cid && this.__localCidCmdMap) {
+                      resolvedCmd = this.__localCidCmdMap[cid];
+                    }
+
+                    if (cid && this.__localCidCmdMap) {
+                      delete this.__localCidCmdMap[cid];
+                    }
+                  } catch (e) { }
+
+                  return oldOnPackageReturn.call(this, status, packet, resolvedCmd);
+                };
+              }
+
+              gnProto.__localCmdNameFallbackPatched = true;
+            }
+          }
+
+          var mod = window.__require("BingoMachineHost");
+          if (!mod || !mod.BingoMachineHost || !mod.BingoMachineHost.prototype) return;
+          var proto = mod.BingoMachineHost.prototype;
+          if (proto.__localHttpOnlyPatched) return;
+          var oldInitInternet = proto.InitInternet;
+          proto.InitInternet = function () {
+            this.m_isSocketConnect = false;
+            if (this.m_gameNetwork && !this.m_gameNetwork.m_dicSocketBroadcast) {
+              this.m_gameNetwork.m_dicSocketBroadcast = makeDictionaryLike();
+            }
+            var ret = oldInitInternet.apply(this, arguments);
+            if (this.m_gameNetwork && !this.m_gameNetwork.m_dicSocketBroadcast) {
+              this.m_gameNetwork.m_dicSocketBroadcast = makeDictionaryLike();
+            }
+            return ret;
+          };
+          proto.__localHttpOnlyPatched = true;
+        } catch (e) { }
+      }
+
+      function makePinClient() {
+        return {
+          ArkID: "",
+          send_cmd: noop,
+          send_drt_cmd: noop,
+          clone: noop
+        };
+      }
+
+      function makeUserClient() {
+        return {
+          GetPinClient: makePinClient(),
+          recordClickLog: noop,
+          sendClickLogEx: noop,
+          SendPlayFlowData: noop,
+          SendPurchase: function (data, cb) {
+            if (typeof cb === "function") {
+              cb((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+            }
+          },
+          collectQuest: noop,
+          getCommonEventInfo: function (cb) {
+            if (typeof cb === "function") cb((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+          },
+          getNoRetryCommonEventInfo: function (cb) {
+            if (typeof cb === "function") cb((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+          },
+          getComps: function (eventName, ok, fail) {
+            if (typeof fail === "function") fail((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+            if (typeof ok === "function") ok((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+          },
+          getCompsEventInfo: function (ok, fail) {
+            if (typeof fail === "function") fail((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+            if (typeof ok === "function") ok((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+          },
+          getContactInfoByKiosk: function (ok, fail) {
+            if (typeof fail === "function") fail((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+            if (typeof ok === "function") ok((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+          }
+        };
+      }
+
+      function makeJPSystem() {
+        var jpCache = { jp0: 55114, jp1: 21034, jp2: 12761, jp3: 3669, jackpot: 26622, exchange_rate: 1 };
+
+        function readJpValues(raw) {
+          var packet = raw || {};
+          var data = packet && packet.data && typeof packet.data === "object" ? packet.data : packet;
+
+          function toNum(v, fallback) {
+            var n = Number(v);
+            return Number.isFinite(n) ? n : fallback;
+          }
+
+          return {
+            jp0: toNum(data.jp0 != null ? data.jp0 : data[0], jpCache.jp0),
+            jp1: toNum(data.jp1 != null ? data.jp1 : data[1], jpCache.jp1),
+            jp2: toNum(data.jp2 != null ? data.jp2 : data[2], jpCache.jp2),
+            jp3: toNum(data.jp3 != null ? data.jp3 : data[3], jpCache.jp3),
+            jackpot: toNum(data.jackpot, jpCache.jackpot || 26622),
+            exchange_rate: toNum(data.exchange_rate, jpCache.exchange_rate || 1)
+          };
+        }
+
+        function decodeBase64Json(text) {
+          try {
+            return JSON.parse(atob(String(text || "")));
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function requestLocalJP(cmdName, done) {
+          var url = "/fish.chrismoney19.com9550/command";
+          var body = JSON.stringify({
+            cmd_name: cmdName || "jp",
+            cmd_sn: String(Date.now()),
+            cmd_data: { cid: 0 }
+          });
+
+          fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
+            body: body
+          }).then(function (resp) {
+            return resp.text();
+          }).then(function (txt) {
+            var parsed = decodeBase64Json(txt) || {};
+            var next = readJpValues(parsed);
+            jpCache = next;
+            if (typeof done === "function") done(next, parsed);
+          }).catch(function () {
+            if (typeof done === "function") done(jpCache, { data: jpCache, result: 0 });
+          });
+        }
+
+        return {
+          OnChangeJpValCmdSignal: makeSignal(),
+          OnChangeInGameJpSingnal: makeSignal(),
+          OnWinJPValueSignal: makeSignal(),
+          OnJPStartSignal: makeSignal(),
+          OnJPFinishSignal: makeSignal(),
+          OnUpdatePlayerInfoSignal: makeSignal(),
+          OnRecvSubmarineInfoSignal: makeSignal(),
+          OnRecvSubmarineOccupySignal: makeSignal(),
+          OnRecordUpdateSignal: makeSignal(),
+          getTreasureMapCB: null,
+          getOceanHeartCB: null,
+          getInGameJpCmdCb: null,
+          SendGetJPValCmd: function (cb) {
+            if (typeof cb === "function") {
+              cb(jpCache.jp0, jpCache.jp1, jpCache.jp2, jpCache.jp3, jpCache.exchange_rate || 1);
+            }
+            requestLocalJP("jp", function (jp) {
+              if (typeof cb === "function") {
+                cb(jp.jp0, jp.jp1, jp.jp2, jp.jp3, jp.exchange_rate || 1);
+              }
+            });
+          },
+          SendGetInGameJpValCmd: function (cb) {
+            if (typeof cb === "function") {
+              cb({
+                result: 0,
+                data: {
+                  jp0: jpCache.jp0,
+                  jp1: jpCache.jp1,
+                  jp2: jpCache.jp2,
+                  jp3: jpCache.jp3,
+                  exchange_rate: jpCache.exchange_rate || 1,
+                  jp_rate: 1,
+                  0: jpCache.jp0,
+                  1: jpCache.jp1,
+                  2: jpCache.jp2,
+                  3: jpCache.jp3,
+                  jackpot: jpCache.jackpot
+                }
+              });
+            }
+            requestLocalJP("ingame_jp", function (jp, raw) {
+              if (typeof cb === "function") {
+                if (raw && typeof raw === "object") {
+                  cb(raw);
+                } else {
+                  cb({
+                    result: 0,
+                    data: {
+                      jp0: jp.jp0,
+                      jp1: jp.jp1,
+                      jp2: jp.jp2,
+                      jp3: jp.jp3,
+                      exchange_rate: jp.exchange_rate || 1,
+                      jp_rate: 1,
+                      0: jp.jp0,
+                      1: jp.jp1,
+                      2: jp.jp2,
+                      3: jp.jp3,
+                      jackpot: jp.jackpot
+                    }
+                  });
+                }
+              }
+            });
+          },
+          SendGetJPHistory: function (cb) {
+            if (typeof cb === "function") cb(0, { list: [] });
+          },
+          SendJPTimerResume: noop,
+          CheckJPRequest: function () { return false; }
+        };
+      }
+
+      function makeLobbySystem() {
+        return {
+          m_isPosKick: false,
+          m_ServerToIdleWaitMin: -1,
+          OnMarqueeSignal: makeSignal()
+        };
+      }
+
+      function makeLobbyInstance() {
+        return {
+          IsSocketErrorClose: false,
+          IsSocketConnect: function () { return true; },
+          JpShowLastTime: 0,
+          DEAFULT_JP_SHOW_TIMEOUT: 10,
+          m_CommonEventInfo_900004: null,
+          GetJPSystem: makeJPSystem(),
+          GetLobbySystem: makeLobbySystem(),
+          GetUserClient: makeUserClient(),
+          OnGameMaintain: null,
+          OnGameUpdateVersion: null,
+          ReloadGame: reloadGame,
+          ReloadLobby: reloadGame,
+          sendDirectClickLog: noop,
+          CollectErrorLog: noop,
+          DoLogin: function (url, id, pw, ok, fail) {
+            if (typeof ok === "function") ok();
+            if (typeof fail === "function") noop();
+          },
+          DoLogout: function (ok, fail) {
+            if (typeof ok === "function") { try { ok(); } catch (e) { } }
+            setTimeout(reloadGame, 300);
+          },
+          getContactInfoNotLogin: function (code, urlCode, logo, ok, fail) {
+            if (typeof fail === "function") fail((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+            if (typeof ok === "function") ok((window.ArkSDK && window.ArkSDK.HttpConnect && window.ArkSDK.HttpConnect.HttpResult && window.ArkSDK.HttpConnect.HttpResult.Error) || -1, null);
+          }
+        };
+      }
+
+      function makeTopBarMgr() {
+        return {
+          m_DelClickSound: makeSignal(),
+          m_DelClickAccount: makeSignal(),
+          m_DelClickJPHistory: makeSignal(),
+          m_DelClickGameHistory: makeSignal(),
+          m_DelClickLogout: makeSignal(),
+          m_DelClickFullScreen: makeSignal(),
+          m_DelClickBackToLobby: makeSignal(),
+          m_DelClickMenu: makeSignal(),
+          m_DelClickCloseMenu: makeSignal(),
+          m_DelClickInfo: makeSignal(),
+          ChangeJPVal: noop,
+          SetDisableMenuBtn: noop,
+          SetJPValShowFormat: noop,
+          SetTopBarStatus: noop
+        };
+      }
+
+      function makeInfoMgr() {
+        return {
+          Event_OpenInfo: makeSignal(),
+          Event_CloseInfo: makeSignal(),
+          OpenInfoPage: noop,
+          CloseInfoPage: noop,
+          isActive: false
+        };
+      }
+
+      function makeJpRewardMgr() {
+        return {
+          Compose: noop,
+          SetJPValShowFormat: noop
+        };
+      }
+
+      function makeJPTimer() {
+        return {
+          Event_clickJpPage: makeSignal(),
+          AddJPtime: noop,
+          PauseJPtime: noop,
+          ResumeJPtime: noop,
+          jpInfoButton: { interactable: false }
+        };
+      }
+
+      function makeMsgMgr() {
+        return {
+          SetActive: noop,
+          ShowContentByCustom: noop
+        };
+      }
+
+      function makePurchaseMgr() {
+        return {
+          OnPurchaseSuccess: makeSignal()
+        };
+      }
+
+      function makeGameBar() {
+        return {
+          m_DelGetComps: makeSignal(),
+          setUserName: noop
+        };
+      }
+
+      function makeCheatKeyMgr() {
+        return {
+          DelCheatKeyClick: makeSignal(),
+          SetCheatKey: noop
+        };
+      }
+
+      function makeCommonRootInstance() {
+        return {
+          GetTopBarMgr: makeTopBarMgr(),
+          GetInfoMgr: makeInfoMgr(),
+          GetJpRewardMgr: makeJpRewardMgr(),
+          GetJPTimer: makeJPTimer(),
+          GetMsgMgr: makeMsgMgr(),
+          GetPurchaseMgr: makePurchaseMgr(),
+          GetGameBar: makeGameBar(),
+          GetCheatKeyMgr: makeCheatKeyMgr()
+        };
+      }
+
+      function ensureField(obj, key, val) {
+        if (obj[key] === undefined || obj[key] === null) obj[key] = val;
+      }
+
+      function patchLobbyClass(klass) {
+        if (!klass) return;
+        if (!klass.Instance) klass.Instance = makeLobbyInstance();
+        var inst = klass.Instance;
+
+        ensureField(inst, "IsSocketErrorClose", false);
+        ensureField(inst, "JpShowLastTime", 0);
+        ensureField(inst, "DEAFULT_JP_SHOW_TIMEOUT", 10);
+        ensureField(inst, "m_CommonEventInfo_900004", null);
+        ensureField(inst, "GetJPSystem", makeJPSystem());
+        ensureField(inst, "GetLobbySystem", makeLobbySystem());
+        ensureField(inst, "GetUserClient", makeUserClient());
+        inst.ReloadGame = reloadGame;
+        inst.ReloadLobby = reloadGame;
+        inst.DoLogout = function (ok, fail) {
+          if (typeof ok === "function") { try { ok(); } catch (e) { } }
+          setTimeout(reloadGame, 300);
+        };
+        ensureField(inst, "sendDirectClickLog", noop);
+        ensureField(inst, "CollectErrorLog", noop);
+        ensureField(inst, "DoLogin", makeLobbyInstance().DoLogin);
+        ensureField(inst, "DoLogout", makeLobbyInstance().DoLogout);
+        ensureField(inst, "getContactInfoNotLogin", makeLobbyInstance().getContactInfoNotLogin);
+        ensureField(inst, "IsSocketConnect", function () { return true; });
+      }
+
+      function patchLobbyRefs() {
+        try {
+          if (window.SS && window.SS.Network && window.SS.Network.LobbyClient) {
+            patchLobbyClass(window.SS.Network.LobbyClient);
+          }
+        } catch (e) { }
+
+        try {
+          if (typeof window.__require === "function") {
+            var m = window.__require("LobbyClient");
+            if (m && m.LobbyClient) patchLobbyClass(m.LobbyClient);
+          }
+        } catch (e) { }
+      }
+
+      function patchCommonRootClass(klass) {
+        if (!klass) return;
+        if (!klass.Instance) klass.Instance = makeCommonRootInstance();
+        var inst = klass.Instance;
+
+        ensureField(inst, "GetTopBarMgr", makeTopBarMgr());
+        ensureField(inst, "GetInfoMgr", makeInfoMgr());
+        ensureField(inst, "GetJpRewardMgr", makeJpRewardMgr());
+        ensureField(inst, "GetJPTimer", makeJPTimer());
+        ensureField(inst, "GetMsgMgr", makeMsgMgr());
+        ensureField(inst, "GetPurchaseMgr", makePurchaseMgr());
+        ensureField(inst, "GetGameBar", makeGameBar());
+        ensureField(inst, "GetCheatKeyMgr", makeCheatKeyMgr());
+
+        // Fill missing delegate fields on existing managers.
+        var top = inst.GetTopBarMgr || {};
+        ensureField(top, "m_DelClickSound", makeSignal());
+        ensureField(top, "m_DelClickAccount", makeSignal());
+        ensureField(top, "m_DelClickJPHistory", makeSignal());
+        ensureField(top, "m_DelClickGameHistory", makeSignal());
+        ensureField(top, "m_DelClickLogout", makeSignal());
+        ensureField(top, "m_DelClickFullScreen", makeSignal());
+        ensureField(top, "m_DelClickBackToLobby", makeSignal());
+        ensureField(top, "m_DelClickMenu", makeSignal());
+        ensureField(top, "m_DelClickCloseMenu", makeSignal());
+        ensureField(top, "m_DelClickInfo", makeSignal());
+        ensureField(top, "ChangeJPVal", noop);
+        ensureField(top, "SetDisableMenuBtn", noop);
+        ensureField(top, "SetJPValShowFormat", noop);
+        ensureField(top, "SetTopBarStatus", noop);
+        inst.GetTopBarMgr = top;
+
+        var info = inst.GetInfoMgr || {};
+        ensureField(info, "Event_OpenInfo", makeSignal());
+        ensureField(info, "Event_CloseInfo", makeSignal());
+        ensureField(info, "OpenInfoPage", noop);
+        ensureField(info, "CloseInfoPage", noop);
+        ensureField(info, "isActive", false);
+        inst.GetInfoMgr = info;
+
+        var jpTimer = inst.GetJPTimer || {};
+        ensureField(jpTimer, "Event_clickJpPage", makeSignal());
+        ensureField(jpTimer, "AddJPtime", noop);
+        ensureField(jpTimer, "PauseJPtime", noop);
+        ensureField(jpTimer, "ResumeJPtime", noop);
+        ensureField(jpTimer, "jpInfoButton", { interactable: false });
+        inst.GetJPTimer = jpTimer;
+
+        var jpReward = inst.GetJpRewardMgr || {};
+        ensureField(jpReward, "Compose", noop);
+        ensureField(jpReward, "SetJPValShowFormat", noop);
+        inst.GetJpRewardMgr = jpReward;
+
+        var msg = inst.GetMsgMgr || {};
+        ensureField(msg, "SetActive", noop);
+        ensureField(msg, "ShowContentByCustom", noop);
+        inst.GetMsgMgr = msg;
+
+        var purchase = inst.GetPurchaseMgr || {};
+        ensureField(purchase, "OnPurchaseSuccess", makeSignal());
+        inst.GetPurchaseMgr = purchase;
+
+        var gameBar = inst.GetGameBar || {};
+        ensureField(gameBar, "m_DelGetComps", makeSignal());
+        ensureField(gameBar, "setUserName", noop);
+        inst.GetGameBar = gameBar;
+
+        var cheat = inst.GetCheatKeyMgr || {};
+        ensureField(cheat, "DelCheatKeyClick", makeSignal());
+        ensureField(cheat, "SetCheatKey", noop);
+        inst.GetCheatKeyMgr = cheat;
+      }
+
+      function patchCommonRootRefs() {
+        try {
+          if (typeof window.__require === "function") {
+            var c = window.__require("CommonRoot");
+            if (c && c.CommonRoot) patchCommonRootClass(c.CommonRoot);
+          }
+        } catch (e) { }
+      }
+
+      function applyLocalPatches() {
+        ensureGameEnvironmentDefaults();
+        patchLobbyRefs();
+        patchCommonRootRefs();
+        forceLocalServerHost();
+        patchLoginInfoDefaults();
+        ensureJSUtilityDefaults();
+        forceHttpOnlyGameNetwork();
+      }
+
+      window.__bkApplyLocalPatches = applyLocalPatches;
+      applyLocalPatches();
+      setInterval(applyLocalPatches, 100);
+    })();
+
+    // Patch BingoTable so top-bar pattern highlights match the cards (Win + Prewin use same display line IDs as cards).
+    (function patchBingoTableTopBar() {
+      function tryPatch() {
+        try {
+          if (typeof window.__require !== "function") return false;
+          var m = window.__require("BingoTable");
+          if (!m || !m.BingoTable || !m.BingoTable.prototype) return false;
+          var p = m.BingoTable.prototype;
+          if (p.__bkTopBarPatched) return true;
+          var oldShow = p.ShowBingoTable;
+          if (typeof oldShow !== "function") return false;
+          function toDisplayLineId(id) { return id === 7 ? 15 : id === 8 ? 16 : id === 9 ? 17 : id; }
+          p.ShowBingoTable = function (t, e) {
+            this.Clear();
+            if (t.Win) for (var o = 0; o < t.Win.length; o++) this.ShowWin(toDisplayLineId(t.Win[o]), true);
+            if (t.Prewin) for (var r = 0; r < t.Prewin.length; r++) {
+              var c = t.Prewin[r], lid = toDisplayLineId(c.Index);
+              this.SetLight(lid, c.Pos || [], true);
+            }
+            if (this.m_listItem) for (var l = 0; l < this.m_listItem.length; l++) {
+              var it = this.m_listItem[l];
+              if (it && it.m_closeMsgIndex !== -1 && it.m_ndMsg && e === 1) it.m_ndMsg.active = false;
+            }
+          };
+          p.__bkTopBarPatched = true;
+          return true;
+        } catch (err) { return false; }
+      }
+      function run() {
+        if (tryPatch()) return;
+        setTimeout(run, 200);
+      }
+      if (document.readyState === "complete") setTimeout(run, 500);
+      else window.addEventListener("load", function () { setTimeout(run, 500); });
+    })();
+  </script>
+
+  <script src="src/settings.js" charset="utf-8"></script>
+  <script>
+    // Bingo-only local mode: skip InitializeGame bootstrap scene (depends on full lobby flow)
+    // and launch MainGame directly.
+    (function () {
+      try {
+        if (window._CCSettings && window._CCSettings.launchScene) {
+          window._CCSettings.launchScene = "db://assets/Game/Scene/MainGame.fire";
+        }
+      } catch (e) { }
+    })();
+  </script>
+  <script src="../../../../CocosLibrary/v243_main.js" charset="utf-8"></script>
+</head>
+
+<body>
+  <canvas id="GameCanvas" oncontextmenu="event.preventDefault()" tabindex="0"></canvas>
+
+  <script type="text/javascript">
+    (function () {
+      if (typeof VConsole !== 'undefined') {
+        window.vConsole = new VConsole();
+      }
+
+      var cocos2d = document.createElement('script');
+      cocos2d.async = true;
+      cocos2d.src = window._CCSettings.debug
+        ? '../../../../CocosLibrary/v243_cocos2d-js1433.js'
+        : '../../../../CocosLibrary/v243_cocos2d-js-min1433.js';
+
+      var engineLoaded = function () {
+        document.body.removeChild(cocos2d);
+        cocos2d.removeEventListener('load', engineLoaded, false);
+        if (typeof window.__bkApplyLocalPatches === "function") {
+          window.__bkApplyLocalPatches();
+        }
+        window.boot();
+      };
+
+      cocos2d.addEventListener('load', engineLoaded, false);
+      document.body.appendChild(cocos2d);
+    })();
+  </script>
+</body>
+
+</html>

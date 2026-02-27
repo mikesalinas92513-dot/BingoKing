@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: bingoking
+    env: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: node src/server.js
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PUBLIC_URL
+        value: https://bingoking.onrender.com   # ← change to your actual Render URL after first deploy
+      - key: NODE_ENV
+        value: production
